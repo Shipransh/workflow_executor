@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Workflow Executor",
+  "version": "1.0.0",
+  "description": "Execute structured operational processes with interactive, branching checklists",
+  "permissions": ["storage", "sidePanel"],
+  "side_panel": {
+    "default_path": "side-panel.html"
+  },
+  "action": {
+    "default_title": "Open Workflow Executor"
+  }
+}

@@ -1,0 +1,768 @@
+[
+  {
+    "schemaVersion": "1.0",
+    "id": "support-triage-001",
+    "name": "Customer Support Case Triage",
+    "description": "Systematic process for triaging incoming customer support cases and routing to appropriate team",
+    "version": "1.2",
+    "status": "published",
+    "ownerTeam": "Support Operations",
+    "tags": ["support", "triage", "customer-service"],
+    "startNodeId": "triage-start",
+    "createdAt": "2024-01-15T10:30:00Z",
+    "updatedAt": "2024-03-22T14:20:00Z",
+    "estimatedMinutes": 15,
+    "dataModel": [
+      {
+        "fieldId": "customer_name",
+        "label": "Customer Name",
+        "type": "text",
+        "required": true,
+        "description": "Full name of the customer filing the support case"
+      },
+      {
+        "fieldId": "case_category",
+        "label": "Case Category",
+        "type": "select",
+        "required": true,
+        "options": ["Billing", "Technical", "Product", "Account", "Other"],
+        "description": "Primary category of the support issue"
+      },
+      {
+        "fieldId": "issue_description",
+        "label": "Issue Description",
+        "type": "textarea",
+        "required": true,
+        "description": "Detailed description of the customer's issue"
+      },
+      {
+        "fieldId": "priority_level",
+        "label": "Priority Level",
+        "type": "select",
+        "required": true,
+        "options": ["Low", "Medium", "High", "Critical"],
+        "description": "Severity/urgency of the issue"
+      },
+      {
+        "fieldId": "customer_account_status",
+        "label": "Customer Account Status",
+        "type": "select",
+        "required": true,
+        "options": ["Active", "Inactive", "Suspended", "Trial"],
+        "description": "Current status of the customer account"
+      },
+      {
+        "fieldId": "assigned_to",
+        "label": "Assigned To",
+        "type": "text",
+        "required": false,
+        "description": "Team member assigned (if applicable)"
+      }
+    ],
+    "nodes": [
+      {
+        "nodeId": "triage-start",
+        "type": "task",
+        "title": "Case Received",
+        "instructions": "A new support case has been received. Review the case header and prepare for intake. Ensure the case ID is logged and timestamp recorded."
+      },
+      {
+        "nodeId": "capture-customer-info",
+        "type": "data-capture",
+        "title": "Capture Customer & Issue Information",
+        "instructions": "Enter the customer details and a comprehensive description of their issue. This information will be used to determine routing.",
+        "fieldIds": ["customer_name", "case_category", "issue_description", "priority_level", "customer_account_status"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "evaluate-priority",
+        "type": "decision",
+        "title": "Is this a Critical Priority Issue?",
+        "instructions": "Determine if the issue requires immediate escalation (critical priority = high impact, many customers affected, or service down)"
+      },
+      {
+        "nodeId": "critical-escalation",
+        "type": "approval",
+        "title": "Escalate to Manager",
+        "instructions": "Critical issues require manager approval before assignment. Please notify the support manager immediately.",
+        "requiredRole": "support-manager",
+        "sla": {
+          "minutesToApprove": 15,
+          "escalationNodeId": "priority-queue"
+        }
+      },
+      {
+        "nodeId": "check-account-status",
+        "type": "decision",
+        "title": "Is customer account in good standing?",
+        "instructions": "Verify the customer account status. Suspended or inactive accounts require special handling."
+      },
+      {
+        "nodeId": "account-review",
+        "type": "task",
+        "title": "Review Account History",
+        "instructions": "Pull up customer account history and recent interactions. Check for patterns of abuse or legitimate concerns."
+      },
+      {
+        "nodeId": "assign-team",
+        "type": "data-capture",
+        "title": "Assign to Appropriate Team",
+        "instructions": "Select the team responsible for handling this category of issue.",
+        "fieldIds": ["assigned_to"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "case-routed",
+        "type": "terminal",
+        "title": "Case Routed Successfully",
+        "outcome": "success",
+        "summary": "The support case has been triaged and assigned to the appropriate team. The customer will be contacted within the SLA window."
+      },
+      {
+        "nodeId": "case-escalated",
+        "type": "terminal",
+        "title": "Case Escalated",
+        "outcome": "escalated",
+        "summary": "This case has been escalated due to critical priority or account issues. Escalation team has been notified."
+      }
+    ],
+    "transitions": [
+      {
+        "id": "t1",
+        "fromNodeId": "triage-start",
+        "toNodeId": "capture-customer-info",
+        "condition": null,
+        "label": null
+      },
+      {
+        "id": "t2",
+        "fromNodeId": "capture-customer-info",
+        "toNodeId": "evaluate-priority",
+        "condition": null,
+        "label": null
+      },
+      {
+        "id": "t3",
+        "fromNodeId": "evaluate-priority",
+        "toNodeId": "critical-escalation",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "priority_level",
+              "operator": "equals",
+              "value": "Critical"
+            }
+          ]
+        },
+        "label": "Yes - Critical Priority"
+      },
+      {
+        "id": "t4",
+        "fromNodeId": "evaluate-priority",
+        "toNodeId": "check-account-status",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "priority_level",
+              "operator": "notEquals",
+              "value": "Critical"
+            }
+          ]
+        },
+        "label": "No - Route Normally"
+      },
+      {
+        "id": "t5",
+        "fromNodeId": "critical-escalation",
+        "toNodeId": "case-escalated",
+        "condition": null,
+        "label": null
+      },
+      {
+        "id": "t6",
+        "fromNodeId": "check-account-status",
+        "toNodeId": "account-review",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "customer_account_status",
+              "operator": "notEquals",
+              "value": "Active"
+            }
+          ]
+        },
+        "label": "No - Account Issue"
+      },
+      {
+        "id": "t7",
+        "fromNodeId": "check-account-status",
+        "toNodeId": "assign-team",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "customer_account_status",
+              "operator": "equals",
+              "value": "Active"
+            }
+          ]
+        },
+        "label": "Yes - Good Standing"
+      },
+      {
+        "id": "t8",
+        "fromNodeId": "account-review",
+        "toNodeId": "assign-team",
+        "condition": null,
+        "label": null
+      },
+      {
+        "id": "t9",
+        "fromNodeId": "assign-team",
+        "toNodeId": "case-routed",
+        "condition": null,
+        "label": null
+      }
+    ]
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "refund-approval-002",
+    "name": "Refund Approval & Processing",
+    "description": "Workflow for evaluating and approving customer refund requests with escalation for high-value cases",
+    "version": "2.0",
+    "status": "published",
+    "ownerTeam": "Billing Operations",
+    "tags": ["refund", "billing", "approval", "escalation"],
+    "startNodeId": "refund-intake",
+    "createdAt": "2024-01-10T08:00:00Z",
+    "updatedAt": "2024-03-20T16:45:00Z",
+    "estimatedMinutes": 20,
+    "dataModel": [
+      {
+        "fieldId": "order_id",
+        "label": "Order ID",
+        "type": "text",
+        "required": true,
+        "description": "Customer order ID requesting refund"
+      },
+      {
+        "fieldId": "refund_amount",
+        "label": "Refund Amount ($)",
+        "type": "number",
+        "required": true,
+        "description": "Total refund amount in USD"
+      },
+      {
+        "fieldId": "reason_for_refund",
+        "label": "Reason for Refund",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Defective Product",
+          "Item Not Received",
+          "Changed Mind",
+          "Better Price Found",
+          "Wrong Item",
+          "Damaged in Shipping",
+          "Other"
+        ]
+      },
+      {
+        "fieldId": "customer_history",
+        "label": "Previous Refund History",
+        "type": "select",
+        "required": true,
+        "options": ["None", "1-2 times", "3+ times", "Known Abuser"]
+      },
+      {
+        "fieldId": "approval_notes",
+        "label": "Approval Decision Notes",
+        "type": "textarea",
+        "required": false,
+        "description": "Additional context for approval decision"
+      }
+    ],
+    "nodes": [
+      {
+        "nodeId": "refund-intake",
+        "type": "task",
+        "title": "Refund Request Intake",
+        "instructions": "Customer has submitted a refund request. Verify the order exists and locate the original transaction details. Check for any disputes or chargebacks."
+      },
+      {
+        "nodeId": "capture-refund-details",
+        "type": "data-capture",
+        "title": "Capture Refund Request Details",
+        "instructions": "Enter the refund details and customer history. This will determine the approval path.",
+        "fieldIds": ["order_id", "refund_amount", "reason_for_refund", "customer_history"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "check-amount",
+        "type": "decision",
+        "title": "Is refund amount greater than $500?",
+        "instructions": "High-value refunds require manager approval. Determine if this refund exceeds our threshold."
+      },
+      {
+        "nodeId": "check-history",
+        "type": "decision",
+        "title": "Is customer history suspicious?",
+        "instructions": "Check if customer has pattern of refund abuse or is flagged as a known issue account."
+      },
+      {
+        "nodeId": "manager-approval",
+        "type": "approval",
+        "title": "Manager Approval Required",
+        "instructions": "This refund requires manager approval due to high value or suspicious customer history.",
+        "requiredRole": "billing-manager",
+        "sla": {
+          "minutesToApprove": 60,
+          "escalationNodeId": "fraud-review"
+        }
+      },
+      {
+        "nodeId": "fraud-review",
+        "type": "approval",
+        "title": "Fraud Investigation",
+        "instructions": "This request requires review by the fraud prevention team. Escalation in progress.",
+        "requiredRole": "fraud-analyst",
+        "sla": {
+          "minutesToApprove": 120
+        }
+      },
+      {
+        "nodeId": "auto-approve",
+        "type": "task",
+        "title": "Auto-Approved Refund",
+        "instructions": "This refund has been automatically approved based on policy. Process the refund immediately and notify customer."
+      },
+      {
+        "nodeId": "process-refund",
+        "type": "data-capture",
+        "title": "Process Refund Payment",
+        "instructions": "Enter any additional notes and confirm refund processing. Refund will be sent to original payment method.",
+        "fieldIds": ["approval_notes"],
+        "allowSkip": true
+      },
+      {
+        "nodeId": "notify-customer",
+        "type": "task",
+        "title": "Notify Customer",
+        "instructions": "Send refund confirmation email to customer. Include refund amount, expected processing time (3-5 business days), and transaction reference."
+      },
+      {
+        "nodeId": "refund-approved",
+        "type": "terminal",
+        "title": "Refund Completed",
+        "outcome": "success",
+        "summary": "Refund has been approved and processed. Customer will receive funds within 3-5 business days. Case closed."
+      },
+      {
+        "nodeId": "refund-denied",
+        "type": "terminal",
+        "title": "Refund Denied",
+        "outcome": "rejected",
+        "summary": "Refund request has been denied. Customer communication is in progress with explanation and next steps."
+      },
+      {
+        "nodeId": "refund-escalated",
+        "type": "terminal",
+        "title": "Escalated for Review",
+        "outcome": "escalated",
+        "summary": "This refund has been escalated to fraud investigation team for further analysis."
+      }
+    ],
+    "transitions": [
+      {
+        "id": "r1",
+        "fromNodeId": "refund-intake",
+        "toNodeId": "capture-refund-details"
+      },
+      {
+        "id": "r2",
+        "fromNodeId": "capture-refund-details",
+        "toNodeId": "check-amount"
+      },
+      {
+        "id": "r3",
+        "fromNodeId": "check-amount",
+        "toNodeId": "manager-approval",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "refund_amount",
+              "operator": "greaterThan",
+              "value": 500
+            }
+          ]
+        },
+        "label": "Yes - Amount > $500"
+      },
+      {
+        "id": "r4",
+        "fromNodeId": "check-amount",
+        "toNodeId": "check-history",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "refund_amount",
+              "operator": "lessThan",
+              "value": 500
+            }
+          ]
+        },
+        "label": "No - Amount <= $500"
+      },
+      {
+        "id": "r5",
+        "fromNodeId": "check-history",
+        "toNodeId": "fraud-review",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "customer_history",
+              "operator": "contains",
+              "value": "Abuser"
+            }
+          ]
+        },
+        "label": "Yes - Known Abuser"
+      },
+      {
+        "id": "r6",
+        "fromNodeId": "check-history",
+        "toNodeId": "auto-approve",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "customer_history",
+              "operator": "notEquals",
+              "value": "Known Abuser"
+            }
+          ]
+        },
+        "label": "No - Good History"
+      },
+      {
+        "id": "r7",
+        "fromNodeId": "manager-approval",
+        "toNodeId": "process-refund"
+      },
+      {
+        "id": "r8",
+        "fromNodeId": "fraud-review",
+        "toNodeId": "refund-escalated"
+      },
+      {
+        "id": "r9",
+        "fromNodeId": "auto-approve",
+        "toNodeId": "process-refund"
+      },
+      {
+        "id": "r10",
+        "fromNodeId": "process-refund",
+        "toNodeId": "notify-customer"
+      },
+      {
+        "id": "r11",
+        "fromNodeId": "notify-customer",
+        "toNodeId": "refund-approved"
+      }
+    ]
+  },
+  {
+    "schemaVersion": "1.0",
+    "id": "account-recovery-003",
+    "name": "Account Access Recovery",
+    "description": "Process for customers who have lost access to their account and need recovery assistance",
+    "version": "1.0",
+    "status": "published",
+    "ownerTeam": "Account Security",
+    "tags": ["account", "security", "recovery", "access"],
+    "startNodeId": "recovery-intake",
+    "createdAt": "2024-02-01T09:15:00Z",
+    "updatedAt": "2024-03-18T11:30:00Z",
+    "estimatedMinutes": 25,
+    "dataModel": [
+      {
+        "fieldId": "customer_email",
+        "label": "Customer Email",
+        "type": "email",
+        "required": true,
+        "description": "Email address associated with the account"
+      },
+      {
+        "fieldId": "account_email",
+        "label": "Registered Account Email",
+        "type": "email",
+        "required": true,
+        "description": "Current registered email on the account (if known)"
+      },
+      {
+        "fieldId": "recovery_method",
+        "label": "Preferred Recovery Method",
+        "type": "select",
+        "required": true,
+        "options": ["Email Reset", "Security Questions", "Phone Verification", "ID Verification"],
+        "description": "How customer wants to recover their account"
+      },
+      {
+        "fieldId": "security_answers",
+        "label": "Security Question Answers",
+        "type": "textarea",
+        "required": false,
+        "description": "Answers to account security questions (if using that method)"
+      },
+      {
+        "fieldId": "id_verification_status",
+        "label": "ID Verification Status",
+        "type": "select",
+        "required": false,
+        "options": ["Pending", "Approved", "Rejected"],
+        "description": "Status of government ID verification"
+      },
+      {
+        "fieldId": "recovery_action",
+        "label": "Recovery Action Taken",
+        "type": "select",
+        "required": false,
+        "options": ["Password Reset Link Sent", "Temporary Password Issued", "Account Unlocked"],
+        "description": "Action taken to recover account access"
+      }
+    ],
+    "nodes": [
+      {
+        "nodeId": "recovery-intake",
+        "type": "task",
+        "title": "Account Recovery Request Intake",
+        "instructions": "Customer cannot access their account. Verify their identity and determine the cause of access loss (forgotten password, locked account, compromised account, etc.)."
+      },
+      {
+        "nodeId": "identify-customer",
+        "type": "data-capture",
+        "title": "Identify the Customer",
+        "instructions": "Capture customer contact information to locate and verify their account.",
+        "fieldIds": ["customer_email", "account_email"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "choose-recovery-path",
+        "type": "data-capture",
+        "title": "Which recovery method is most appropriate?",
+        "instructions": "Select the recovery path based on customer's situation and account security setup.",
+        "fieldIds": ["recovery_method"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "email-reset",
+        "type": "task",
+        "title": "Send Password Reset Email",
+        "instructions": "Send a password reset link to the customer's verified email address. Confirm they have received the email and can access it."
+      },
+      {
+        "nodeId": "security-questions",
+        "type": "data-capture",
+        "title": "Verify Security Questions",
+        "instructions": "Ask customer to answer their security questions to verify identity. Check answers against recorded responses.",
+        "fieldIds": ["security_answers"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "phone-verification",
+        "type": "task",
+        "title": "Phone Verification",
+        "instructions": "Send a verification code to the phone number on file. Verify the customer receives and can provide the code."
+      },
+      {
+        "nodeId": "id-verification",
+        "type": "data-capture",
+        "title": "Government ID Verification",
+        "instructions": "Request a photo of government-issued ID for verification. This is the most secure method and required for high-value accounts.",
+        "fieldIds": ["id_verification_status"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "verify-identity-check",
+        "type": "data-capture",
+        "title": "Was identity verified successfully?",
+        "instructions": "Confirm that the customer has been verified through the selected method.",
+        "fieldIds": ["id_verification_status"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "complete-recovery",
+        "type": "data-capture",
+        "title": "Complete Account Recovery",
+        "instructions": "Take final recovery action to restore account access.",
+        "fieldIds": ["recovery_action"],
+        "allowSkip": false
+      },
+      {
+        "nodeId": "enable-2fa",
+        "type": "task",
+        "title": "Enable Two-Factor Authentication",
+        "instructions": "Recommend and assist customer in setting up 2FA to prevent future account compromise. Provide setup instructions and confirm activation."
+      },
+      {
+        "nodeId": "recovery-success",
+        "type": "terminal",
+        "title": "Account Access Restored",
+        "outcome": "success",
+        "summary": "Customer account access has been successfully restored. New password has been set and 2FA is enabled. Case closed."
+      },
+      {
+        "nodeId": "identity-failed",
+        "type": "terminal",
+        "title": "Identity Verification Failed",
+        "outcome": "rejected",
+        "summary": "Unable to verify customer identity through available methods. Escalating to fraud team for additional investigation."
+      }
+    ],
+    "transitions": [
+      {
+        "id": "a1",
+        "fromNodeId": "recovery-intake",
+        "toNodeId": "identify-customer"
+      },
+      {
+        "id": "a2",
+        "fromNodeId": "identify-customer",
+        "toNodeId": "choose-recovery-path"
+      },
+      {
+        "id": "a3",
+        "fromNodeId": "choose-recovery-path",
+        "toNodeId": "email-reset",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "recovery_method",
+              "operator": "equals",
+              "value": "Email Reset"
+            }
+          ]
+        },
+        "label": "Email Reset"
+      },
+      {
+        "id": "a4",
+        "fromNodeId": "choose-recovery-path",
+        "toNodeId": "security-questions",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "recovery_method",
+              "operator": "equals",
+              "value": "Security Questions"
+            }
+          ]
+        },
+        "label": "Security Questions"
+      },
+      {
+        "id": "a5",
+        "fromNodeId": "choose-recovery-path",
+        "toNodeId": "phone-verification",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "recovery_method",
+              "operator": "equals",
+              "value": "Phone Verification"
+            }
+          ]
+        },
+        "label": "Phone Verification"
+      },
+      {
+        "id": "a6",
+        "fromNodeId": "choose-recovery-path",
+        "toNodeId": "id-verification",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "recovery_method",
+              "operator": "equals",
+              "value": "ID Verification"
+            }
+          ]
+        },
+        "label": "ID Verification"
+      },
+      {
+        "id": "a7",
+        "fromNodeId": "email-reset",
+        "toNodeId": "verify-identity-check"
+      },
+      {
+        "id": "a8",
+        "fromNodeId": "security-questions",
+        "toNodeId": "verify-identity-check"
+      },
+      {
+        "id": "a9",
+        "fromNodeId": "phone-verification",
+        "toNodeId": "verify-identity-check"
+      },
+      {
+        "id": "a10",
+        "fromNodeId": "id-verification",
+        "toNodeId": "verify-identity-check"
+      },
+      {
+        "id": "a11",
+        "fromNodeId": "verify-identity-check",
+        "toNodeId": "complete-recovery",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "id_verification_status",
+              "operator": "equals",
+              "value": "Approved"
+            }
+          ]
+        },
+        "label": "Yes - Verified"
+      },
+      {
+        "id": "a12",
+        "fromNodeId": "verify-identity-check",
+        "toNodeId": "identity-failed",
+        "condition": {
+          "type": "field-based",
+          "expressions": [
+            {
+              "fieldId": "id_verification_status",
+              "operator": "equals",
+              "value": "Rejected"
+            }
+          ]
+        },
+        "label": "No - Failed"
+      },
+      {
+        "id": "a13",
+        "fromNodeId": "complete-recovery",
+        "toNodeId": "enable-2fa"
+      },
+      {
+        "id": "a14",
+        "fromNodeId": "enable-2fa",
+        "toNodeId": "recovery-success"
+      }
+    ]
+  }
+]
